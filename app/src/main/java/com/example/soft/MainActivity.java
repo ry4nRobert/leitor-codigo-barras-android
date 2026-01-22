@@ -1,13 +1,16 @@
 package com.example.soft;
 
+import android.os.Environment;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.util.Log;
+import android.util.Size;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
+
 
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
@@ -39,7 +42,6 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int CAMERA_PERMISSION_REQUEST = 1001;
 
-    // Lista dos códigos lidos
     private final List<String> codigosLidos = new ArrayList<>();
 
     private PreviewView previewView;
@@ -62,9 +64,13 @@ public class MainActivity extends AppCompatActivity {
 
         cameraExecutor = Executors.newSingleThreadExecutor();
 
+        // 🔥 SCANNER OTIMIZADO (Code 39 + Code 128)
         BarcodeScannerOptions options =
                 new BarcodeScannerOptions.Builder()
-                        .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+                        .setBarcodeFormats(
+                                Barcode.FORMAT_CODE_39,
+                                Barcode.FORMAT_CODE_128
+                        )
                         .build();
 
         scanner = BarcodeScanning.getClient(options);
@@ -109,8 +115,10 @@ public class MainActivity extends AppCompatActivity {
 
                 preview.setSurfaceProvider(previewView.getSurfaceProvider());
 
+                // 🔥 RESOLUÇÃO ALTA (ESSENCIAL)
                 ImageAnalysis imageAnalysis =
                         new ImageAnalysis.Builder()
+                                .setTargetResolution(new Size(1920, 1080))
                                 .setBackpressureStrategy(
                                         ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
                                 )
@@ -150,10 +158,10 @@ public class MainActivity extends AppCompatActivity {
         );
 
         scanner.process(image)
-                .addOnSuccessListener(detectedBarcodes -> {
-                    if (detectedBarcodes.isEmpty()) return;
+                .addOnSuccessListener(barcodes -> {
+                    if (barcodes.isEmpty()) return;
 
-                    Barcode barcode = detectedBarcodes.get(0);
+                    Barcode barcode = barcodes.get(0);
                     String valor = barcode.getRawValue();
 
                     if (valor != null && !codigosLidos.contains(valor)) {
@@ -184,7 +192,13 @@ public class MainActivity extends AppCompatActivity {
         }
 
         try {
-            File pasta = new File(getExternalFilesDir(null), "exports");
+            File pasta = new File(
+                    Environment.getExternalStoragePublicDirectory(
+                            Environment.DIRECTORY_DOWNLOADS
+                    ),
+                    "exports"
+            );
+
             if (!pasta.exists()) pasta.mkdirs();
 
             File arquivo = new File(pasta, "codigos_lidos.csv");
@@ -208,7 +222,7 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             Toast.makeText(
                     this,
-                    "Erro ao exportar: " + e.getMessage(),
+                    "Erro ao salvar: " + e.getMessage(),
                     Toast.LENGTH_LONG
             ).show();
         }
